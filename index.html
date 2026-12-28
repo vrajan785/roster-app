@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>WhatsApp Roster Generator</title>
+
+  <!-- PWA Meta Tags -->
+  <meta name="theme-color" content="#075e54" />
+  <meta name="description" content="Generate and share daily rosters directly on WhatsApp." />
+  <link rel="manifest" href="./manifest.json" />
+
+  <!-- iOS Web App Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Roster App" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png" />
+
+  <style>
+    :root {
+      --bg: #0b141a;
+      --surface: #111b21;
+      --surface-2: #1f2c33;
+      --border: #2a3942;
+      --text: #e9edef;
+      --muted: #8696a0;
+      --wa-green: #25d366;
+      --wa-teal: #00a884;
+      --wa-header: #075e54;
+      --wa-bubble: #0d4a33;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: calc(92px + env(safe-area-inset-bottom));
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--wa-header);
+      padding: calc(14px + env(safe-area-inset-top)) 16px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    .header-title {
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .icon-btn:active { opacity: 0.8; }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 14px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    @media (min-width: 820px) {
+      .container {
+        grid-template-columns: 1.15fr 0.85fr;
+        align-items: start;
+      }
+      .preview-card {
+        position: sticky;
+        top: 76px;
+      }
+    }
+
+    #installBanner {
+      display: none;
+      background: #14362a;
+      border: 1px solid #1f6f50;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin: 12px 14px 0;
+      max-width: 932px;
+      margin-left: auto;
+      margin-right: auto;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    #installBanner .install-text strong { color: #fff; display: block; margin-bottom: 2px; }
+    #installBanner .install-text span { color: #b7dfd0; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--wa-teal);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin: 0 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 5px;
+      font-weight: 600;
+    }
+
+    input, select {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      font-size: 15px;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--wa-teal);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .full { grid-column: 1 / -1; }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .chip {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .chip:active {
+      background: var(--wa-teal);
+      color: #062118;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: var(--wa-teal);
+      color: #041d15;
+      width: 100%;
+    }
+
+    .btn-whatsapp {
+      background: var(--wa-green);
+      color: #052e16;
+      flex: 1;
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.15);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    .section-block {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .section-name {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--wa-green);
+      letter-spacing: 0.4px;
+    }
+
+    .entry-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 10px;
+      margin-top: 7px;
+      font-size: 13.5px;
+    }
+
+    .entry-text {
+      line-height: 1.35;
+      word-break: break-word;
+    }
+
+    .entry-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .mini-btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .mini-btn.del { color: #fca5a5; }
+
+    /* WhatsApp Preview Bubble */
+    .wa-bg {
+      background: #0b141a;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: 18px 18px;
+      border-radius: 12px;
+      padding: 14px;
+      border: 1px solid var(--border);
+    }
+
+    .wa-bubble {
+      background: var(--wa-bubble);
+      color: #e9edef;
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 14px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    .wa-heading {
+      display: block;
+      text-align: center;
+      font-weight: 700;
+      margin: 10px 0 6px;
+    }
+
+    .wa-heading:first-child { margin-top: 0; }
+
+    .add-section-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .bottom-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(17, 27, 33, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+      z-index: 30;
+    }
+
+    .bottom-bar-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      gap: 10px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1f2c33;
+      color: #fff;
+      border: 1px solid var(--wa-teal);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 50;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-title">📋 Roster Generator</div>
+    <div class="header-actions">
+      <button class="icon-btn" id="resetBtn" title="Restore sample entries">Sample</button>
+      <button class="icon-btn" id="clearBtn" title="Clear all entries">Clear</button>
+    </div>
+  </header>
+
+  <div id="installBanner">
+    <div class="install-text">
+      <strong id="installTitle">Install Roster App</strong>
+      <span id="installDesc">Add to your Home Screen for full-screen offline access.</span>
+    </div>
+    <div style="display:flex; gap:6px; flex-shrink:0;">
+      <button class="btn btn-primary" id="installActionBtn" style="padding:8px 12px; width:auto;">Install</button>
+      <button class="icon-btn" id="dismissInstallBtn">✕</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- Left Column: Editor -->
+    <div>
+      <div class="card" style="margin-bottom: 16px;">
+        <div class="card-title">
+          <span id="formHeading">Add Roster Entry</span>
+          <button class="mini-btn" id="cancelEditBtn" style="display:none;">Cancel Edit</button>
+        </div>
+
+        <form id="entryForm">
+          <div class="form-grid">
+            <div>
+              <label for="sectionSelect">Section</label>
+              <select id="sectionSelect"></select>
+            </div>
+            <div>
+              <label for="timeInput">Time (24hr, e.g. 1200)</label>
+              <input id="timeInput" type="tel" maxlength="4" placeholder="1700" required />
+            </div>
+            <div>
+              <label for="primaryInput">Primary Name</label>
+              <input id="primaryInput" type="text" placeholder="Kiran" required />
+            </div>
+            <div>
+              <label for="secondaryInput">Guest / Bracket Name</label>
+              <input id="secondaryInput" type="text" placeholder="Vimal" required />
+            </div>
+            <div class="full">
+              <label for="presentersInput">Presenters (separate multiple with /)</label>
+              <input id="presentersInput" type="text" placeholder="Manjula ji/Ambarish Bhai" required />
+              <div class="chips" id="presenterChips"></div>
+            </div>
+          </div>
+
+          <div class="chips" style="margin-bottom: 12px;">
+            <span style="font-size:11px; color:var(--muted); align-self:center; margin-right:2px;">Quick time:</span>
+            <button type="button" class="chip time-chip">1200</button>
+            <button type="button" class="chip time-chip">1300</button>
+            <button type="button" class="chip time-chip">1500</button>
+            <button type="button" class="chip time-chip">1600</button>
+            <button type="button" class="chip time-chip">1700</button>
+            <button type="button" class="chip time-chip">1800</button>
+            <button type="button" class="chip time-chip">1900</button>
+            <button type="button" class="chip time-chip">2000</button>
+          </div>
+
+          <button type="submit" class="btn btn-primary" id="submitBtn">+ Add to Roster</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Manage Sections & Entries</span>
+          <span style="font-size:11px; color:var(--muted); text-transform:none;">Auto-sorted by time</span>
+        </div>
+        <div id="sectionsList"></div>
+
+        <div class="add-section-row">
+          <input id="newSectionInput" type="text" placeholder="New section (e.g. FOLLOW UP)" />
+          <button class="btn btn-secondary" id="addSectionBtn" type="button">+ Section</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Live WhatsApp Preview -->
+    <div class="card preview-card">
+      <div class="card-title">
+        <span>WhatsApp Preview</span>
+        <span id="entryCountBadge" style="font-size:12px; color:var(--muted); text-transform:none;"></span>
+      </div>
+      <div class="wa-bg">
+        <div class="wa-bubble" id="waPreview"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fixed Bottom Action Bar -->
+  <div class="bottom-bar">
+    <div class="bottom-bar-inner">
+      <button class="btn btn-secondary" id="copyBtn" type="button">📋 Copy Text</button>
+      <button class="btn btn-whatsapp" id="whatsappBtn" type="button">💬 Send on WhatsApp</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'whatsapp_roster_pwa_v1';
+
+    const DEFAULT_DATA = {
+      sections: [
+        {
+          id: 'first-plans',
+          name: 'FIRST PLANS',
+          entries: [
+            { id: 'e1', time: '1200', primary: 'Kiran', secondary: 'Vimal', presenters: 'Manjula ji/Ambarish Bhai' },
+            { id: 'e2', time: '1700', primary: 'Kiran', secondary: 'Komal', presenters: 'Nidhi S ji/Ambarish Bhai' },
+            { id: 'e3', time: '1700', primary: 'Harendra', secondary: 'Jagdish', presenters: 'Vikram Bhai/Ambrish Bhai' },
+            { id: 'e4', time: '1800', primary: 'Rajveer', secondary: 'Sanjay', presenters: 'Arup Bhai/Manoj Kumar Bhai' }
+          ]
+        },
+        {
+          id: 'catch-up',
+          name: 'CATCH UP',
+          entries: [
+            { id: 'e5', time: '1200', primary: 'Piyush', secondary: 'Subham', presenters: 'Harshit Bhai' },
+            { id: 'e6', time: '1800', primary: 'Harshit', secondary: 'Sanchit', presenters: 'Mahima ji' }
+          ]
+        },
+        {
+          id: 're-plan',
+          name: 'RE-PLAN',
+          entries: [
+            { id: 'e7', time: '1200', primary: 'Manjula', secondary: 'Yogita', presenters: 'Nidhi G ji/Mahima ji' },
+            { id: 'e8', time: '1300', primary: 'Reena', secondary: 'Pallavi', presenters: 'Nisha ji/Mahima ji' },
+            { id: 'e9', time: '1500', primary: 'Bipin', secondary: 'Rohit', presenters: 'Mahima ji/Sachin Kaushal Bhai' },
+            { id: 'e10', time: '1600', primary: 'Kiran', secondary: 'Gunjan', presenters: 'Manjula ji/Ambrish Bhai' }
+          ]
+        }
+      ]
+    };
+
+    const QUICK_PRESENTERS = [
+      'Manjula ji', 'Ambarish Bhai', 'Ambrish Bhai', 'Mahima ji',
+      'Nidhi S ji', 'Nidhi G ji', 'Nisha ji', 'Harshit Bhai',
+      'Vikram Bhai', 'Arup Bhai', 'Manoj Kumar Bhai', 'Sachin Kaushal Bhai'
+    ];
+
+    let state = loadState();
+    let editing = null; // { sectionId, entryId }
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_DATA));
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    function formatEntryLine(entry) {
+      return `${entry.time} ${entry.primary}(${entry.secondary}) ${entry.presenters}`;
+    }
+
+    function buildWhatsAppText() {
+      const blocks = [];
+      state.sections.forEach((sec) => {
+        if (!sec.entries.length) return;
+        const sorted = [...sec.entries].sort((a, b) => a.time.localeCompare(b.time));
+        const lines = sorted.map(formatEntryLine).join('\n\n');
+        blocks.push(`*${sec.name}*\n\n${lines}`);
+      });
+      return blocks.join('\n\n\n');
+    }
+
+    function renderPreview() {
+      const previewEl = document.getElementById('waPreview');
+      const countEl = document.getElementById('entryCountBadge');
+      let total = 0;
+      previewEl.innerHTML = '';
+
+      state.sections.forEach((sec) => {
+        if (!sec.entries.length) return;
+        total += sec.entries.length;
+
+        const h = document.createElement('span');
+        h.className = 'wa-heading';
+        h.textContent = sec.name;
+        previewEl.appendChild(h);
+
+        const sorted = [...sec.entries].sort((a, b) => a.time.localeCompare(b.time));
+        sorted.forEach((entry) => {
+          const p = document.createElement('div');
+          p.style.marginBottom = '10px';
+          p.textContent = formatEntryLine(entry);
+          previewEl.appendChild(p);
+        });
+      });
+
+      if (total === 0) {
+        previewEl.textContent = 'No entries yet. Add your first roster item above.';
+      }
+      countEl.textContent = `${total} ${total === 1 ? 'entry' : 'entries'}`;
+    }
+
+    function renderSectionDropdown() {
+      const sel = document.getElementById('sectionSelect');
+      const current = sel.value;
+      sel.innerHTML = '';
+      state.sections.forEach((sec) => {
+        const opt = document.createElement('option');
+        opt.value = sec.id;
+        opt.textContent = sec.name;
+        sel.appendChild(opt);
+      });
+      if (current && state.sections.some((s) => s.id === current)) {
+        sel.value = current;
+      }
+    }
+
+    function renderSectionsList() {
+      const container = document.getElementById('sectionsList');
+      container.innerHTML = '';
+
+      state.sections.forEach((sec) => {
+        const block = document.createElement('div');
+        block.className = 'section-block';
+
+        const head = document.createElement('div');
+        head.className = 'section-head';
+        head.innerHTML = `
+          <span class="section-name">${sec.name} (${sec.entries.length})</span>
+          <button type="button" class="btn-danger" data-del-sec="${sec.id}">Delete Section</button>
+        `;
+        block.appendChild(head);
+
+        const sorted = [...sec.entries].sort((a, b) => a.time.localeCompare(b.time));
+        if (!sorted.length) {
+          const empty = document.createElement('div');
+          empty.style.cssText = 'font-size:12px; color:var(--muted); padding:4px 0;';
+          empty.textContent = 'No entries in this section.';
+          block.appendChild(empty);
+        } else {
+          sorted.forEach((entry) => {
+            const row = document.createElement('div');
+            row.className = 'entry-row';
+            row.innerHTML = `
+              <div class="entry-text">${formatEntryLine(entry)}</div>
+              <div class="entry-actions">
+                <button type="button" class="mini-btn" data-edit="${sec.id}|${entry.id}">Edit</button>
+                <button type="button" class="mini-btn del" data-del="${sec.id}|${entry.id}">✕</button>
+              </div>
+            `;
+            block.appendChild(row);
+          });
+        }
+        container.appendChild(block);
+      });
+    }
+
+    function renderPresenterChips() {
+      const wrap = document.getElementById('presenterChips');
+      wrap.innerHTML = '';
+      QUICK_PRESENTERS.forEach((name) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chip';
+        btn.textContent = `+ ${name}`;
+        btn.onclick = () => {
+          const inp = document.getElementById('presentersInput');
+          const cur = inp.value.trim();
+          if (!cur) inp.value = name;
+          else if (!cur.split('/').map(s => s.trim()).includes(name)) inp.value = `${cur}/${name}`;
+          inp.focus();
+        };
+        wrap.appendChild(btn);
+      });
+    }
+
+    function renderAll() {
+      renderSectionDropdown();
+      renderSectionsList();
+      renderPreview();
+      saveState();
+    }
+
+    // Form submit
+    document.getElementById('entryForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const secId = document.getElementById('sectionSelect').value;
+      const time = document.getElementById('timeInput').value.trim().replace(/[^0-9]/g, '').padStart(4, '0');
+      const primary = document.getElementById('primaryInput').value.trim();
+      const secondary = document.getElementById('secondaryInput').value.trim();
+      const presenters = document.getElementById('presentersInput').value.trim();
+
+      if (!secId || !time || !primary || !secondary || !presenters) return;
+
+      if (editing) {
+        const oldSec = state.sections.find((s) => s.id === editing.sectionId);
+        if (oldSec) oldSec.entries = oldSec.entries.filter((item) => item.id !== editing.entryId);
+        const newSec = state.sections.find((s) => s.id === secId);
+        if (newSec) {
+          newSec.entries.push({ id: editing.entryId, time, primary, secondary, presenters });
+        }
+        cancelEdit();
+        showToast('Entry updated');
+      } else {
+        const sec = state.sections.find((s) => s.id === secId);
+        if (sec) {
+          sec.entries.push({ id: 'e' + Date.now(), time, primary, secondary, presenters });
+          showToast('Added to roster');
+        }
+      }
+
+      document.getElementById('primaryInput').value = '';
+      document.getElementById('secondaryInput').value = '';
+      document.getElementById('presentersInput').value = '';
+      renderAll();
+    });
+
+    function cancelEdit() {
+      editing = null;
+      document.getElementById('formHeading').textContent = 'Add Roster Entry';
+      document.getElementById('submitBtn').textContent = '+ Add to Roster';
+      document.getElementById('cancelEditBtn').style.display = 'none';
+      document.getElementById('entryForm').reset();
+    }
+
+    document.getElementById('cancelEditBtn').addEventListener('click', cancelEdit);
+
+    // Quick time chips
+    document.querySelectorAll('.time-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById('timeInput').value = btn.textContent.trim();
+      });
+    });
+
+    // Delegate edit / delete clicks
+    document.getElementById('sectionsList').addEventListener('click', (e) => {
+      const delSec = e.target.getAttribute('data-del-sec');
+      if (delSec) {
+        if (state.sections.length <= 1) {
+          showToast('Keep at least one section');
+          return;
+        }
+        state.sections = state.sections.filter((s) => s.id !== delSec);
+        renderAll();
+        showToast('Section removed');
+        return;
+      }
+
+      const delEntry = e.target.getAttribute('data-del');
+      if (delEntry) {
+        const [secId, entryId] = delEntry.split('|');
+        const sec = state.sections.find((s) => s.id === secId);
+        if (sec) sec.entries = sec.entries.filter((item) => item.id !== entryId);
+        renderAll();
+        showToast('Entry deleted');
+        return;
+      }
+
+      const editEntry = e.target.getAttribute('data-edit');
+      if (editEntry) {
+        const [secId, entryId] = editEntry.split('|');
+        const sec = state.sections.find((s) => s.id === secId);
+        const item = sec && sec.entries.find((x) => x.id === entryId);
+        if (!item) return;
+        editing = { sectionId: secId, entryId };
+        document.getElementById('sectionSelect').value = secId;
+        document.getElementById('timeInput').value = item.time;
+        document.getElementById('primaryInput').value = item.primary;
+        document.getElementById('secondaryInput').value = item.secondary;
+        document.getElementById('presentersInput').value = item.presenters;
+        document.getElementById('formHeading').textContent = 'Edit Roster Entry';
+        document.getElementById('submitBtn').textContent = 'Save Changes';
+        document.getElementById('cancelEditBtn').style.display = 'inline-block';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+
+    // Add new section
+    document.getElementById('addSectionBtn').addEventListener('click', () => {
+      const inp = document.getElementById('newSectionInput');
+      const name = inp.value.trim().toUpperCase();
+      if (!name) return;
+      state.sections.push({ id: 'sec-' + Date.now(), name, entries: [] });
+      inp.value = '';
+      renderAll();
+      showToast(`Added "${name}"`);
+    });
+
+    // Header actions
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      state = JSON.parse(JSON.stringify(DEFAULT_DATA));
+      cancelEdit();
+      renderAll();
+      showToast('Sample roster restored');
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      if (!confirm('Clear all roster entries?')) return;
+      state.sections.forEach((s) => (s.entries = []));
+      cancelEdit();
+      renderAll();
+      showToast('All entries cleared');
+    });
+
+    // Copy & WhatsApp Share
+    document.getElementById('copyBtn').addEventListener('click', async () => {
+      const text = buildWhatsAppText();
+      if (!text) return showToast('Roster is empty');
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('Copied to clipboard!');
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('Copied to clipboard!');
+      }
+    });
+
+    document.getElementById('whatsappBtn').addEventListener('click', () => {
+      const text = buildWhatsAppText();
+      if (!text) return showToast('Roster is empty');
+      const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
+      window.open(url, '_blank');
+    });
+
+    // PWA Service Worker Registration
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    // Smart Install Prompt (Android beforeinstallprompt + iOS Safari guide)
+    let deferredPrompt = null;
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const installBanner = document.getElementById('installBanner');
+    const installActionBtn = document.getElementById('installActionBtn');
+
+    if (!isStandalone) {
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        installBanner.style.display = 'flex';
+      });
+
+      if (isIOS && !localStorage.getItem('ios_install_dismissed')) {
+        document.getElementById('installTitle').textContent = 'Install on iPhone / iPad';
+        document.getElementById('installDesc').textContent = 'Tap Share (↑) in Safari, then tap "Add to Home Screen".';
+        installActionBtn.style.display = 'none';
+        installBanner.style.display = 'flex';
+      }
+    }
+
+    installActionBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBanner.style.display = 'none';
+    });
+
+    document.getElementById('dismissInstallBtn').addEventListener('click', () => {
+      installBanner.style.display = 'none';
+      if (isIOS) localStorage.setItem('ios_install_dismissed', '1');
+    });
+
+    // Init
+    renderPresenterChips();
+    renderAll();
+  </script>
+</body>
+</html>
